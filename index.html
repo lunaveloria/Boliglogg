@@ -94,6 +94,7 @@ const nice=d=>d.split('-').reverse().join('.');
 const stamp=t=>new Date(t).toLocaleString('nb-NO',{dateStyle:'short',timeStyle:'short'});
 let token=store.get('token'), D=null, colorBy=store.get('colorBy')||'resp';
 const F={resp:new Set(),cat:new Set()}, fileCache={};
+let planFetched=false;
 
 function toast(m){const t=$('#toast');($('dialog[open]')||document.body).append(t);t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,5000)}
 async function api(action,body={}){
@@ -103,7 +104,7 @@ async function api(action,body={}){
   if(!r.ok){if(r.code==='AUTH'&&action!=='login')logout();throw new Error(r.error)}
   return r.data;
 }
-function logout(){token=null;store.set('token',null);D=null;$('#dlg').close();showLogin()}
+function logout(){token=null;store.set('token',null);store.set('plan',null);planFetched=false;$('#planimg').removeAttribute('src');D=null;$('#dlg').close();showLogin()}
 function showLogin(){
   $('#app').hidden=$('#new').hidden=$('#top').hidden=true;$('#login').hidden=false;
   const go=()=>{
@@ -116,12 +117,14 @@ function showLogin(){
   go();
 }
 async function load(){
+  // Vis lagret plantegning med en gang, og hent samtidig en fersk i bakgrunnen.
+  const saved=store.get('plan');if(saved&&!$('#planimg').getAttribute('src'))$('#planimg').src=saved;
+  if(!planFetched){planFetched=true;api('plan').then(p=>{const url=`data:${p.mime};base64,${p.data}`;if(!token)return;$('#planimg').src=url;store.set('plan',url)}).catch(e=>{planFetched=false;toast(e.message)})}
   D=await api('init');
   $('#login').hidden=true;$('#app').hidden=$('#new').hidden=$('#top').hidden=false;
   D.events.forEach(e=>{e.sum=Object.values(e.kostnader).reduce((a,b)=>a+b,0);
     e.endret=e.logg.reduce((a,l)=>l.tid>a?l.tid:a,e.opprettet)});
   render();
-  if(!$('#planimg').src){try{const p=await api('plan');$('#planimg').src=`data:${p.mime};base64,${p.data}`}catch(e){toast(e.message)}}
 }
 
 const color=(list,n)=>list.find(x=>x.navn===n)?.farge||'#8a8f98';
