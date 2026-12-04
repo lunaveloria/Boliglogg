@@ -79,6 +79,9 @@ dialog[open]::backdrop{animation:fade .3s}
 #planimg,.thumb img{animation:fade .5s}
 .thumb img{transition:scale .2s}.thumb img:active{scale:.96}
 #filters:not([hidden]),#toast:not([hidden]),#loading:not([hidden]){animation:fade .3s}
+.ricon{display:inline-block}
+#reload.turning{opacity:1;border-color:var(--accent);color:var(--accent)}
+#reload.turning .ricon{animation:spin .7s linear infinite}
 @keyframes rise{from{opacity:0;translate:0 14px}}
 @keyframes pop{from{opacity:0;scale:.5}}
 @keyframes drop{from{opacity:0;translate:0 -22px}}
@@ -89,7 +92,7 @@ dialog[open]::backdrop{animation:fade .3s}
 </style>
 </head>
 <body>
-<header><h1>🏠 Boliglogg</h1><div class="row" id="top" hidden><button id="reload" aria-label="Oppdater">↻</button><button id="menu">Meny</button></div></header>
+<header><h1>🏠 Boliglogg</h1><div class="row" id="top" hidden><button id="reload" aria-label="Oppdater"><span class="ricon">↻</span></button><button id="menu">Meny</button></div></header>
 <div id="login" hidden><p>Logg inn med Google-kontoen som har tilgang.</p><div id="gbtn"></div></div>
 <div id="loading" role="status" hidden><div class="spin"></div><div id="loadtext"></div></div>
 <main id="app" hidden>
@@ -329,7 +332,12 @@ document.addEventListener('click',ev=>{
   else if(t.dataset.fr!==undefined||t.dataset.fc!==undefined){const s=t.dataset.fr!==undefined?F.resp:F.cat,n=t.dataset.fr??t.dataset.fc;s.has(n)?s.delete(n):s.add(n);render()}
 });
 $('#new').onclick=()=>form();$('#menu').onclick=menu;
-$('#reload').onclick=ev=>run(ev.target,load);
+$('#reload').onclick=async()=>{
+  const b=$('#reload');if(b.disabled)return;b.disabled=true;b.classList.add('turning');toast('Oppdaterer …');
+  // Vis animasjonen minst et lite øyeblikk, så man rekker å se den.
+  try{await Promise.all([load(),new Promise(ok=>setTimeout(ok,700))]);toast('✅ Oppdatert!')}catch(e){toast(e.message)}
+  b.disabled=false;b.classList.remove('turning');
+};
 $('#ftoggle').onclick=()=>$('#filters').hidden=!$('#filters').hidden;
 $('#fclear').onclick=()=>{F.resp.clear();F.cat.clear();$$('#filters input').forEach(i=>i.value='');render()};
 $('#sort').onchange=render;$$('#filters input').forEach(i=>i.oninput=render);
