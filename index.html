@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Boliglogg</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--text:#1d1f23;--muted:#6b7078;--line:#e2e0da;--accent:#1f6f5f}
+@media(prefers-color-scheme:dark){:root{--bg:#141517;--card:#1f2124;--text:#eee;--muted:#9aa0a8;--line:#33363b;--accent:#58b8a2}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--text);padding-bottom:90px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 8px}h3{font-size:15px;margin:16px 0 6px}
+main{max-width:1100px;margin:auto;padding:0 12px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:850px){main{grid-template-columns:minmax(0,420px) minmax(0,1fr);align-items:start}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 13px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.danger{color:#e53935}
+button:disabled{opacity:.5}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+input[type=checkbox]{width:auto}input[type=color]{padding:2px;height:44px;width:60px;flex:none}
+textarea{min-height:120px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1;min-width:120px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:99px;padding:6px 12px;display:inline-flex;gap:6px;align-items:center}
+.chip.on{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.plan{position:relative;max-width:420px;margin:8px auto 0;background:#fff;border-radius:8px;min-height:80px}
+.plan img{width:100%;display:block;border-radius:8px;user-select:none}
+.pin{position:absolute;width:28px;height:36px;transform:translate(-50%,-100%);padding:0;border:0;background:none;filter:drop-shadow(0 2px 2px #0007)}
+.pin svg{width:100%;height:100%;display:block}
+.item{display:flex;gap:10px;width:100%;text-align:left;margin-top:8px;align-items:flex-start}
+.item .pinicon{width:20px;height:26px;flex:none}.item small,.muted{color:var(--muted);font-size:13px}
+.item .mid{flex:1;min-width:0}.item .desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border-radius:99px;padding:15px 22px;box-shadow:0 4px 14px #0005}
+dialog{width:min(620px,100%);max-width:100%;max-height:92dvh;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);padding:16px}
+dialog::backdrop{background:#0008}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumb{position:relative}
+.thumb img{width:100px;height:100px;object-fit:cover;border-radius:10px;cursor:pointer;display:block}
+.thumb .x{position:absolute;top:2px;right:2px;padding:1px 8px}
+.log{font-size:13px;border-left:3px solid var(--line);padding-left:8px;margin:8px 0;overflow-wrap:anywhere}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;max-width:90%;z-index:9}
+#big{border:0;padding:4px;width:auto}#big img{max-width:90vw;max-height:84dvh;display:block}
+#login{text-align:center;margin:60px 16px}#gbtn{display:flex;justify-content:center;margin-top:20px}
+</style>
+</head>
+<body>
+<header><h1>🏠 Boliglogg</h1><div class="row" id="top" hidden><button id="reload" aria-label="Oppdater">↻</button><button id="menu">Meny</button></div></header>
+<div id="login" hidden><p>Logg inn med Google-kontoen som har tilgang.</p><div id="gbtn"></div></div>
+<main id="app" hidden>
+  <section class="card">
+    <div class="row"><span class="muted">Pinfarge:</span><button class="chip on" data-color="resp">Ansvarlig</button><button class="chip" data-color="cat">Kategori</button></div>
+    <div class="chips" id="legend" style="margin-top:8px"></div>
+    <div class="plan" id="plan"><img id="planimg" alt="Plantegning"></div>
+  </section>
+  <section class="card">
+    <div class="row"><select id="sort" class="grow" aria-label="Sortering">
+      <option value="dato-">Dato: nyeste først</option><option value="dato+">Dato: eldste først</option>
+      <option value="opprettet-">Opprettet: nyeste først</option><option value="opprettet+">Opprettet: eldste først</option>
+      <option value="sum-">Kostnad: høyest først</option><option value="sum+">Kostnad: lavest først</option>
+      <option value="kategori+">Kategori A–Å</option><option value="kategori-">Kategori Å–A</option>
+      <option value="ansvarlig+">Ansvarlig A–Å</option><option value="ansvarlig-">Ansvarlig Å–A</option>
+    </select><button id="ftoggle">Filter</button></div>
+    <div id="filters" hidden>
+      <h3>Ansvarlig</h3><div class="chips" id="fresp"></div>
+      <h3>Kategori</h3><div class="chips" id="fcat"></div>
+      <div class="row"><div class="grow"><label>Fra dato</label><input type="date" id="ffrom"></div><div class="grow"><label>Til dato</label><input type="date" id="fto"></div></div>
+      <div class="row"><div class="grow"><label>Min. kostnad</label><input type="number" id="fmin" step="1"></div><div class="grow"><label>Maks. kostnad</label><input type="number" id="fmax" step="1"></div></div>
+      <p><button id="fclear">Nullstill filter</button></p>
+    </div>
+    <p class="muted" id="count"></p>
+    <div id="list"></div>
+    <div id="totals"></div>
+  </section>
+</main>
+<button class="primary fab" id="new" hidden>＋ Ny hendelse</button>
+<dialog id="dlg"></dialog>
+<dialog id="big"><img alt="Stort bilde"></dialog>
+<div id="toast" hidden></div>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kr=n=>n.toLocaleString('nb-NO')+' kr';
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+const uid=()=>crypto.randomUUID();
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const nice=d=>d.split('-').reverse().join('.');
+const stamp=t=>new Date(t).toLocaleString('nb-NO',{dateStyle:'short',timeStyle:'short'});
+let token=store.get('token'), D=null, colorBy=store.get('colorBy')||'resp';
+const F={resp:new Set(),cat:new Set()}, fileCache={};
+
+function toast(m){const t=$('#toast');($('dialog[open]')||document.body).append(t);t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,5000)}
+async function api(action,body={}){
+  let r;
+  try{r=await (await fetch(CONFIG.API_URL,{method:'POST',body:JSON.stringify({action,token,...body})})).json()}
+  catch{throw new Error('Får ikke kontakt med serveren')}
+  if(!r.ok){if(r.code==='AUTH'&&action!=='login')logout();throw new Error(r.error)}
+  return r.data;
+}
+function logout(){token=null;store.set('token',null);D=null;$('#dlg').close();showLogin()}
+function showLogin(){
+  $('#app').hidden=$('#new').hidden=$('#top').hidden=true;$('#login').hidden=false;
+  const go=()=>{
+    if(!window.google?.accounts)return setTimeout(go,200);
+    google.accounts.id.initialize({client_id:CONFIG.CLIENT_ID,callback:async r=>{
+      try{token=(await api('login',{idToken:r.credential})).token;store.set('token',token);await load()}catch(e){toast(e.message)}}});
+    google.accounts.id.renderButton($('#gbtn'),{theme:'outline',size:'large',text:'signin_with'});
+  };
+  if(!$('#gsi')){const s=document.createElement('script');s.id='gsi';s.src='https://accounts.google.com/gsi/client';document.head.append(s)}
+  go();
+}
+async function load(){
+  D=await api('init');
+  $('#login').hidden=true;$('#app').hidden=$('#new').hidden=$('#top').hidden=false;
+  D.events.forEach(e=>e.sum=Object.values(e.kostnader).reduce((a,b)=>a+b,0));
+  render();
+  if(!$('#planimg').src){try{const p=await api('plan');$('#planimg').src=`data:${p.mime};base64,${p.data}`}catch(e){toast(e.message)}}
+}
+
+const color=(list,n)=>list.find(x=>x.navn===n)?.farge||'#8a8f98';
+const colors=e=>colorBy==='cat'?[color(D.categories,e.kategori)]:e.ansvarlige.map(n=>color(D.people,n));
+function pinSvg(cols){
+  const id='g'+Math.random().toString(36).slice(2),n=cols.length;
+  const stops=cols.map((c,i)=>`<stop offset="${i/n}" stop-color="${esc(c)}"/><stop offset="${(i+1)/n}" stop-color="${esc(c)}"/>`).join('');
+  return `<svg viewBox="0 0 28 36" aria-hidden="true"><defs><linearGradient id="${id}">${stops}</linearGradient></defs><path d="M13 20h2l-1 16z" fill="#777"/><circle cx="14" cy="12" r="11" fill="url(#${id})" stroke="#fff" stroke-width="1.5"/><ellipse cx="10" cy="8" rx="3.5" ry="2.5" fill="#fff" opacity=".55"/></svg>`;
+}
+const placeName=e=>({plan:'På plantegningen',ingen:'Uten plassering'}[e.plassering]||e.plassering);
+
+function filtered(){
+  const from=$('#ffrom').value,to=$('#fto').value,min=$('#fmin').value,max=$('#fmax').value;
+  const key=$('#sort').value.slice(0,-1),dir=$('#sort').value.endsWith('+')?1:-1;
+  const val=e=>key==='ansvarlig'?[...e.ansvarlige].sort().join(', '):e[key];
+  return D.events.filter(e=>(!F.resp.size||e.ansvarlige.some(n=>F.resp.has(n)))&&(!F.cat.size||F.cat.has(e.kategori))&&
+    (!from||e.dato>=from)&&(!to||e.dato<=to)&&(min===''||e.sum>=+min)&&(max===''||e.sum<=+max))
+    .sort((a,b)=>dir*(typeof val(a)==='number'?val(a)-val(b):val(a).localeCompare(val(b),'nb'))||b.opprettet.localeCompare(a.opprettet));
+}
+const chip=(x,on,attr)=>`<button type="button" class="chip${on?' on':''}" ${attr}="${esc(x.navn)}"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(x.navn)}</button>`;
+function render(){
+  $$('[data-color]').forEach(b=>b.classList.toggle('on',b.dataset.color===colorBy));
+  $('#legend').innerHTML=(colorBy==='cat'?D.categories:D.people).map(x=>`<small class="chip"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(x.navn)}</small>`).join('');
+  $('#fresp').innerHTML=D.people.map(x=>chip(x,F.resp.has(x.navn),'data-fr')).join('');
+  $('#fcat').innerHTML=D.categories.map(x=>chip(x,F.cat.has(x.navn),'data-fc')).join('');
+  const ev=filtered();
+  $$('#plan .pin').forEach(p=>p.remove());
+  ev.filter(e=>e.plassering==='plan').forEach(e=>{
+    const b=document.createElement('button');b.className='pin';b.style.left=e.x+'%';b.style.top=e.y+'%';b.dataset.id=e.id;
+    b.title=`${e.kategori} ${nice(e.dato)}`;b.setAttribute('aria-label',b.title);b.innerHTML=pinSvg(colors(e));$('#plan').append(b)});
+  const n=F.resp.size+F.cat.size+['#ffrom','#fto','#fmin','#fmax'].filter(s=>$(s).value!=='').length;
+  $('#ftoggle').textContent=n?`Filter (${n})`:'Filter';
+  $('#count').textContent=`Viser ${ev.length} av ${D.events.length} hendelser`;
+  $('#list').innerHTML=ev.map(e=>`<button class="item" data-id="${esc(e.id)}"><span class="pinicon">${pinSvg(colors(e))}</span><span class="mid"><b>${esc(e.kategori)}</b> ${e.locked?'🔒':''}<br><small>${nice(e.dato)} · ${esc(e.ansvarlige.join(', '))} · ${esc(placeName(e))}</small><div class="desc muted">${esc(e.beskrivelse)}</div></span><b>${kr(e.sum)}</b></button>`).join('');
+  const t={};ev.forEach(e=>Object.entries(e.kostnader).forEach(([k,v])=>t[k]=(t[k]||0)+v));
+  $('#totals').innerHTML=ev.length?'<h3>Sum for viste hendelser</h3>'+Object.entries(t).map(([k,v])=>`<div class="row"><span class="grow">${esc(k)}</span><b>${kr(v)}</b></div>`).join(''):'';
+}
+
+function open(html){const d=$('#dlg');document.body.append($('#toast'));d.innerHTML=`<div class="row" style="justify-content:flex-end"><button type="button" data-close>✕ Lukk</button></div>${html}`;if(!d.open)d.showModal();d.scrollTop=0;return d}
+const logHtml=l=>`<div class="log"><b>${esc(l.av)}</b> · ${esc(l.handling)} · ${stamp(l.tid)}<div class="muted">${esc(l.detaljer)}</div></div>`;
+const titles={for:'Før-bilder',etter:'Etter-bilder',kvittering:'Kvittering'};
+
+function detail(id){
+  const e=D.events.find(x=>x.id===id);if(!e)return;
+  const files=Object.entries(titles).map(([t,h])=>{const l=e.filer.filter(f=>f.type===t);return l.length?`<h3>${h}</h3><div class="thumbs">${l.map(f=>`<div class="thumb" data-file="${esc(f.id)}"><span class="muted">Laster …</span></div>`).join('')}</div>`:''}).join('');
+  const left=Math.max(0,Math.ceil((Date.parse(e.opprettet)+10*864e5-Date.now())/864e5));
+  const d=open(`<h2>${esc(e.kategori)}</h2>
+   <div>${nice(e.dato)} · ${esc(placeName(e))}</div><div class="muted">Opprettet ${stamp(e.opprettet)} av ${esc(e.opprettetAv)}</div>
+   <h3>Ansvarlig og kostnad</h3>${e.ansvarlige.map(n=>`<div class="row"><span class="dot" style="background:${esc(color(D.people,n))}"></span><span class="grow">${esc(n)}</span>${kr(e.kostnader[n]||0)}</div>`).join('')}<div class="row"><b class="grow">Totalt</b><b>${kr(e.sum)}</b></div>
+   <h3>Beskrivelse</h3><div class="pre">${esc(e.beskrivelse)||'<span class="muted">Ingen</span>'}</div>${files}
+   <p class="row">${e.locked?'<span class="muted">🔒 Låst for endring</span>':`<button class="primary" id="edit">Endre</button><button class="danger" id="del">Slett</button><span class="muted">Låses om ${left} d.</span>`}</p>
+   <h3>Kommentarer</h3>${e.kommentarer.map(c=>`<div class="log"><b>${esc(c.av)}</b> · ${stamp(c.tid)}<div class="pre">${esc(c.tekst)}</div></div>`).join('')}
+   <div class="row"><input id="ctext" class="grow" placeholder="Skriv en kommentar"><button id="csend">Send</button></div>
+   <h3>Endringslogg</h3>${e.logg.map(logHtml).join('')}`);
+  if(!e.locked){
+    d.querySelector('#edit').onclick=()=>form(e);
+    d.querySelector('#del').onclick=ev=>{const b=ev.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Trykk igjen for å slette';return}run(b,async()=>{await api('remove',{id});await load();d.close()})};
+  }
+  d.querySelector('#csend').onclick=ev=>{const text=d.querySelector('#ctext').value.trim();if(text)run(ev.target,async()=>{await api('comment',{id,text});await load();detail(id)})};
+  showFiles(d,e,false);
+}
+async function showFiles(d,e,removable){
+  for(const el of d.querySelectorAll('[data-file]')){
+    const id=el.dataset.file,meta=e.filer.find(f=>f.id===id);
+    try{
+      const f=fileCache[id]||=await api('file',{fileId:id});const url=`data:${f.mime};base64,${f.data}`;
+      el.innerHTML=(f.mime==='application/pdf'?`<a download="${esc(meta.navn)}" href="${url}">📄 ${esc(meta.navn)}</a>`:`<img alt="${esc(titles[meta.type])}" src="${url}">`)+(removable?'<button type="button" class="x" aria-label="Fjern">✕</button>':'');
+      el.querySelector('img')?.addEventListener('click',()=>{$('#big img').src=url;$('#big').showModal()});
+      el.querySelector('.x')?.addEventListener('click',ev=>{const b=ev.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Fjern?';return}run(b,async()=>{await api('removeFile',{fileId:id});el.remove();await load()})});
+    }catch(x){el.textContent=x.message}
+  }
+}
+async function run(btn,fn){btn.disabled=true;try{await fn()}catch(e){toast(e.message)}btn.disabled=false}
+
+const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+async function prepare(file){
+  if(file.type==='application/pdf')return{mime:file.type,name:file.name,data:await b64(file)};
+  let img;try{img=await createImageBitmap(file,{imageOrientation:'from-image'})}catch{throw new Error(`Klarte ikke lese ${file.name}. Bruk JPG eller PNG.`)}
+  const s=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82));
+  return{mime:'image/jpeg',name:file.name.replace(/\.\w+$/,'')+'.jpg',data:await b64(blob)};
+}
+
+function form(e){
+  const isNew=!e, clientId=uid(), queue=[];
+  const v=e?{...e,ansvarlige:[...e.ansvarlige],kostnader:{...e.kostnader}}:{dato:today(),kategori:'',ansvarlige:[D.people.some(p=>p.navn===D.me)?D.me:null].filter(Boolean),kostnader:{},beskrivelse:'',plassering:'plan',x:'',y:''};
+  let id=e?.id, picked=null;
+  const d=open(`<form id="f"><h2>${isNew?'Ny hendelse':'Endre hendelse'}</h2>
+  <label>Plassering</label><select id="place"><option value="plan">På plantegningen</option><option>Sykkelbod</option><option>Vaskekjeller</option><option value="ingen">Uten plassering</option></select>
+  <div id="pickwrap"><p class="muted">Trykk på plantegningen for å sette pin.</p><div class="plan" id="pick"><img alt="Velg plassering" src="${$('#planimg').src}"></div></div>
+  <label>Kategori</label><select id="cat"></select>
+  <label>Dato</label><input type="date" id="date" required value="${esc(v.dato)}">
+  <label>Ansvarlig (velg én eller flere)</label><div class="chips" id="resp"></div>
+  <label>Totalkostnad i hele kroner (negativ = tjent)</label><div class="row"><input id="total" class="grow" type="number" step="1" value="${e?e.sum:''}" placeholder="0"><button type="button" id="sign">±</button></div><div id="shares"></div>
+  <label>Beskrivelse</label><textarea id="desc" maxlength="20000">${esc(v.beskrivelse)}</textarea>
+  ${Object.entries(titles).map(([t,h])=>`<label>${h}${t==='kvittering'?' (valgfritt, bilde eller PDF)':''}</label>${e?`<div class="thumbs">${e.filer.filter(f=>f.type===t).map(f=>`<div class="thumb" data-file="${esc(f.id)}"></div>`).join('')}</div>`:''}<input type="file" multiple data-type="${t}" accept="image/*${t==='kvittering'?',application/pdf':''}">`).join('')}
+  <p><button class="primary" id="save">Lagre</button> <span class="muted" id="status"></span></p></form>`);
+  const q=s=>d.querySelector(s);
+  function cats(){q('#cat').innerHTML='<option value="">Velg …</option>'+D.categories.map(c=>`<option>${esc(c.navn)}</option>`).join('')+'<option value="__new">＋ Ny kategori …</option>';q('#cat').value=v.kategori}
+  function resp(){q('#resp').innerHTML=D.people.map(x=>chip(x,v.ansvarlige.includes(x.navn),'data-r')).join('')+'<button type="button" class="chip" id="addp">＋ Ny person</button>';
+    q('#addp').onclick=()=>adder('addPerson','Ny person',n=>{v.ansvarlige.push(n);resp();split()});
+    d.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const n=b.dataset.r,i=v.ansvarlige.indexOf(n);i<0?v.ansvarlige.push(n):v.ansvarlige.splice(i,1);resp();split()})}
+  function shares(){q('#shares').innerHTML=v.ansvarlige.length>1?v.ansvarlige.map(n=>`<div class="row" style="margin-top:6px"><span class="grow">${esc(n)}</span><input class="grow" type="number" step="1" data-share="${esc(n)}" value="${v.kostnader[n]??0}"></div>`).join(''):'';
+    d.querySelectorAll('[data-share]').forEach(i=>i.oninput=()=>{v.kostnader[i.dataset.share]=Number(i.value);q('#total').value=v.ansvarlige.reduce((a,n)=>a+(v.kostnader[n]||0),0)})}
+  function split(){const t=Number(q('#total').value||0),n=v.ansvarlige.length;v.kostnader={};
+    if(n&&Number.isInteger(t)){const base=Math.trunc(t/n);let rest=t-base*n;v.ansvarlige.forEach(p=>{const s=Math.sign(rest);v.kostnader[p]=base+s;rest-=s})}
+    else if(n)v.kostnader[v.ansvarlige[0]]=t;shares()}
+  function adder(action,title,done){
+    const w=document.createElement('dialog');w.innerHTML=`<h2>${title}</h2><div class="row"><input class="grow" placeholder="Navn" maxlength="40"><input type="color" value="#8e44ad" aria-label="Farge"></div><p class="row"><button class="primary">Legg til</button><button class="no">Avbryt</button></p>`;
+    document.body.append(w);w.showModal();w.onclose=()=>{document.body.append($('#toast'));w.remove()};w.querySelector('.no').onclick=()=>w.close();
+    w.querySelector('.primary').onclick=ev=>run(ev.target,async()=>{const name=w.querySelector('input').value.trim();await api(action,{name,color:w.querySelector('[type=color]').value});await load();w.close();done(name)});
+  }
+  function pin(){q('#pickwrap').hidden=q('#place').value!=='plan';d.querySelectorAll('#pick .pin').forEach(p=>p.remove());
+    if(v.x!==''){const p=document.createElement('span');p.className='pin';p.style.left=v.x+'%';p.style.top=v.y+'%';p.innerHTML=pinSvg(['#e53935']);q('#pick').append(p)}}
+  q('#place').value=v.plassering;q('#place').onchange=pin;
+  q('#pick img').onclick=ev=>{const r=ev.target.getBoundingClientRect();v.x=+((ev.clientX-r.left)/r.width*100).toFixed(2);v.y=+((ev.clientY-r.top)/r.height*100).toFixed(2);pin()};
+  cats();resp();shares();pin();
+  q('#cat').onchange=()=>{if(q('#cat').value==='__new'){q('#cat').value=v.kategori;adder('addCategory','Ny kategori',n=>{v.kategori=n;cats()})}else v.kategori=q('#cat').value};
+  q('#total').oninput=split;q('#sign').onclick=()=>{q('#total').value=-Number(q('#total').value||0);split()};
+  if(e)showFiles(d,e,true);
+  q('#f').onsubmit=ev=>{ev.preventDefault();run(q('#save'),async()=>{
+    const event={dato:q('#date').value,kategori:v.kategori,ansvarlige:v.ansvarlige,kostnader:v.kostnader,beskrivelse:q('#desc').value,plassering:q('#place').value,x:v.x,y:v.y};
+    if(!picked){picked=[];for(const i of d.querySelectorAll('input[type=file]'))for(const f of i.files)picked.push({type:i.dataset.type,file:f})}
+    try{
+      // Klargjør alle filer først, så en ugyldig fil stopper før noe lagres.
+      q('#status').textContent='Klargjør …';
+      for(const p of picked)p.ready||=await prepare(p.file);
+      q('#status').textContent='Lagrer …';
+      if(isNew&&!id)id=(await api('create',{event,clientId})).id;else await api('update',{id,event});
+      let n=0;for(const p of picked){n++;if(p.done)continue;q('#status').textContent=`Laster opp ${n} av ${picked.length} …`;await api('upload',{id,type:p.type,...p.ready});p.done=true}
+    }catch(x){q('#status').textContent='Noe gikk galt. Trykk Lagre for å prøve igjen.';if(!picked.some(p=>p.ready&&p.done))picked=null;throw x}
+    await load();detail(id);
+  })};
+  d.querySelectorAll('input[type=file]').forEach(i=>i.onchange=()=>picked=null);
+}
+
+function menu(){
+  const d=open(`<h2>Meny</h2><p>Innlogget som <b>${esc(D.me)}</b></p>
+  <p><a href="${esc(D.moveInUrl)}" target="_blank" rel="noopener">📁 Innflyttingsbilder i Google Drive</a></p>
+  <p><button id="out">Logg ut</button></p>
+  <h3>Logg for slettede hendelser og nye valg</h3>${D.deleted.map(logHtml).join('')||'<p class="muted">Ingen</p>'}`);
+  d.querySelector('#out').onclick=logout;
+}
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('button');
+  if(ev.target.id==='big'||ev.target.closest('#big'))return $('#big').close();
+  if(!t)return;
+  if(t.hasAttribute('data-close'))$('#dlg').close();
+  else if(t.matches('#plan .pin,#list .item'))detail(t.dataset.id);
+  else if(t.dataset.color){colorBy=t.dataset.color;store.set('colorBy',colorBy);render()}
+  else if(t.dataset.fr!==undefined||t.dataset.fc!==undefined){const s=t.dataset.fr!==undefined?F.resp:F.cat,n=t.dataset.fr??t.dataset.fc;s.has(n)?s.delete(n):s.add(n);render()}
+});
+$('#new').onclick=()=>form();$('#menu').onclick=menu;
+$('#reload').onclick=ev=>run(ev.target,load);
+$('#ftoggle').onclick=()=>$('#filters').hidden=!$('#filters').hidden;
+$('#fclear').onclick=()=>{F.resp.clear();F.cat.clear();$$('#filters input').forEach(i=>i.value='');render()};
+$('#sort').onchange=render;$$('#filters input').forEach(i=>i.oninput=render);
+if(token)load().catch(e=>{toast(e.message);if(token)showLogin()});else showLogin();
+</script>
+</body>
+</html>
