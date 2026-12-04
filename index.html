@@ -45,6 +45,7 @@ dialog::backdrop{background:#0008}
 .thumb .x{position:absolute;top:2px;right:2px;padding:1px 8px}
 .log{font-size:13px;border-left:3px solid var(--line);padding-left:8px;margin:8px 0;overflow-wrap:anywhere}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.title{display:inline-block;padding:4px 14px;border-radius:99px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;max-width:90%;z-index:9}
 #big{border:0;padding:4px;width:auto}#big img{max-width:90vw;max-height:84dvh;display:block}
 #login{text-align:center;margin:60px 16px}#gbtn{display:flex;justify-content:center;margin-top:20px}
@@ -61,11 +62,9 @@ dialog::backdrop{background:#0008}
   </section>
   <section class="card">
     <div class="row"><select id="sort" class="grow" aria-label="Sortering">
-      <option value="dato-">Dato: nyeste først</option><option value="dato+">Dato: eldste først</option>
-      <option value="opprettet-">Opprettet: nyeste først</option><option value="opprettet+">Opprettet: eldste først</option>
+      <option value="endret-">Nyeste endring</option>
+      <option value="dato-">Hendelsesdato: nyeste først</option><option value="dato+">Hendelsesdato: eldste først</option>
       <option value="sum-">Kostnad: høyest først</option><option value="sum+">Kostnad: lavest først</option>
-      <option value="kategori+">Kategori A–Å</option><option value="kategori-">Kategori Å–A</option>
-      <option value="ansvarlig+">Ansvarlig A–Å</option><option value="ansvarlig-">Ansvarlig Å–A</option>
     </select><button id="ftoggle">Filter</button></div>
     <div id="filters" hidden>
       <h3>Ansvarlig</h3><div class="chips" id="fresp"></div>
@@ -119,7 +118,8 @@ function showLogin(){
 async function load(){
   D=await api('init');
   $('#login').hidden=true;$('#app').hidden=$('#new').hidden=$('#top').hidden=false;
-  D.events.forEach(e=>e.sum=Object.values(e.kostnader).reduce((a,b)=>a+b,0));
+  D.events.forEach(e=>{e.sum=Object.values(e.kostnader).reduce((a,b)=>a+b,0);
+    e.endret=e.logg.reduce((a,l)=>l.tid>a?l.tid:a,e.opprettet)});
   render();
   if(!$('#planimg').src){try{const p=await api('plan');$('#planimg').src=`data:${p.mime};base64,${p.data}`}catch(e){toast(e.message)}}
 }
@@ -131,12 +131,14 @@ function pinSvg(cols){
   const stops=cols.map((c,i)=>`<stop offset="${i/n}" stop-color="${esc(c)}"/><stop offset="${(i+1)/n}" stop-color="${esc(c)}"/>`).join('');
   return `<svg viewBox="0 0 28 36" aria-hidden="true"><defs><linearGradient id="${id}">${stops}</linearGradient></defs><path d="M13 20h2l-1 16z" fill="#777"/><circle cx="14" cy="12" r="11" fill="url(#${id})" stroke="#fff" stroke-width="1.5"/><ellipse cx="10" cy="8" rx="3.5" ry="2.5" fill="#fff" opacity=".55"/></svg>`;
 }
+// Svart eller hvit tekst, alt etter hva som er mest lesbart på fargen.
+const textOn=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114>140?'#111':'#fff'};
 const placeName=e=>({plan:'På plantegningen',ingen:'Uten plassering'}[e.plassering]||e.plassering);
 
 function filtered(){
   const from=$('#ffrom').value,to=$('#fto').value,min=$('#fmin').value,max=$('#fmax').value;
   const key=$('#sort').value.slice(0,-1),dir=$('#sort').value.endsWith('+')?1:-1;
-  const val=e=>key==='ansvarlig'?[...e.ansvarlige].sort().join(', '):e[key];
+  const val=e=>e[key];
   return D.events.filter(e=>(!F.resp.size||e.ansvarlige.some(n=>F.resp.has(n)))&&(!F.cat.size||F.cat.has(e.kategori))&&
     (!from||e.dato>=from)&&(!to||e.dato<=to)&&(min===''||e.sum>=+min)&&(max===''||e.sum<=+max))
     .sort((a,b)=>dir*(typeof val(a)==='number'?val(a)-val(b):val(a).localeCompare(val(b),'nb'))||b.opprettet.localeCompare(a.opprettet));
@@ -168,7 +170,7 @@ function detail(id){
   const e=D.events.find(x=>x.id===id);if(!e)return;
   const files=Object.entries(titles).map(([t,h])=>{const l=e.filer.filter(f=>f.type===t);return l.length?`<h3>${h}</h3><div class="thumbs">${l.map(f=>`<div class="thumb" data-file="${esc(f.id)}"><span class="muted">Laster …</span></div>`).join('')}</div>`:''}).join('');
   const left=Math.max(0,Math.ceil((Date.parse(e.opprettet)+10*864e5-Date.now())/864e5));
-  const d=openDlg(`<h2>${esc(e.kategori)}</h2>
+  const d=openDlg(`<h2><span class="title" style="background:${esc(color(D.categories,e.kategori))};color:${textOn(color(D.categories,e.kategori))}">${esc(e.kategori)}</span></h2>
    <div>${nice(e.dato)} · ${esc(placeName(e))}</div><div class="muted">Opprettet ${stamp(e.opprettet)} av ${esc(e.opprettetAv)}</div>
    <h3>Ansvarlig og kostnad</h3>${e.ansvarlige.map(n=>`<div class="row"><span class="dot" style="background:${esc(color(D.people,n))}"></span><span class="grow">${esc(n)}</span>${kr(e.kostnader[n]||0)}</div>`).join('')}<div class="row"><b class="grow">Totalt</b><b>${kr(e.sum)}</b></div>
    <h3>Beskrivelse</h3><div class="pre">${esc(e.beskrivelse)||'<span class="muted">Ingen</span>'}</div>${files}
@@ -249,12 +251,12 @@ function form(e){
     if(!picked){picked=[];for(const i of d.querySelectorAll('input[type=file]'))for(const f of i.files)picked.push({type:i.dataset.type,file:f})}
     try{
       // Klargjør alle filer først, så en ugyldig fil stopper før noe lagres.
-      q('#status').textContent='Klargjør …';
+      q('#status').style.color='';q('#status').textContent='Klargjør …';
       for(const p of picked)p.ready||=await prepare(p.file);
       q('#status').textContent='Lagrer …';
       if(isNew&&!id)id=(await api('create',{event,clientId})).id;else await api('update',{id,event});
       let n=0;for(const p of picked){n++;if(p.done)continue;q('#status').textContent=`Laster opp ${n} av ${picked.length} …`;await api('upload',{id,type:p.type,...p.ready});p.done=true}
-    }catch(x){q('#status').textContent='Noe gikk galt. Trykk Lagre for å prøve igjen.';if(!picked.some(p=>p.ready&&p.done))picked=null;throw x}
+    }catch(x){q('#status').textContent='⚠️ '+x.message+'. Rett opp og trykk Lagre igjen.';q('#status').style.color='#e53935';if(!picked.some(p=>p.ready&&p.done))picked=null;throw x}
     await load();detail(id);
   })};
   d.querySelectorAll('input[type=file]').forEach(i=>i.onchange=()=>picked=null);
