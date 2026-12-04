@@ -62,7 +62,7 @@ dialog::backdrop{background:#0008}
   </section>
   <section class="card">
     <div class="row"><select id="sort" class="grow" aria-label="Sortering">
-      <option value="endret-">Nyeste endring</option>
+      <option value="endret-">Siste nytt</option>
       <option value="dato-">Hendelsesdato: nyeste først</option><option value="dato+">Hendelsesdato: eldste først</option>
       <option value="sum-">Kostnad: høyest først</option><option value="sum+">Kostnad: lavest først</option>
     </select><button id="ftoggle">Filter</button></div>
@@ -136,6 +136,8 @@ function pinSvg(cols){
 }
 // Svart eller hvit tekst, alt etter hva som er mest lesbart på fargen.
 const textOn=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114>140?'#111':'#fff'};
+const EMOJI={'Skade':'💥','Reparasjon':'🔧','Ny møbel':'🛋️','Fjerne møbel':'📦','Male rom':'🎨','Oppheng':'🖼️','Hull i veggen':'🖼️','Henge opp gjenstand':'🖼️','Annet':'✨'};
+const cat=n=>(EMOJI[n]||'✨')+' '+n;
 const placeName=e=>({plan:'På plantegningen',ingen:'Uten plassering'}[e.plassering]||e.plassering);
 
 function filtered(){
@@ -146,10 +148,10 @@ function filtered(){
     (!from||e.dato>=from)&&(!to||e.dato<=to)&&(min===''||e.sum>=+min)&&(max===''||e.sum<=+max))
     .sort((a,b)=>dir*(typeof val(a)==='number'?val(a)-val(b):val(a).localeCompare(val(b),'nb'))||b.opprettet.localeCompare(a.opprettet));
 }
-const chip=(x,on,attr)=>`<button type="button" class="chip${on?' on':''}" ${attr}="${esc(x.navn)}"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(x.navn)}</button>`;
+const chip=(x,on,attr)=>`<button type="button" class="chip${on?' on':''}" ${attr}="${esc(x.navn)}"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(attr==='data-fc'?cat(x.navn):x.navn)}</button>`;
 function render(){
   $$('[data-color]').forEach(b=>b.classList.toggle('on',b.dataset.color===colorBy));
-  $('#legend').innerHTML=(colorBy==='cat'?D.categories:D.people).map(x=>`<small class="chip"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(x.navn)}</small>`).join('');
+  $('#legend').innerHTML=(colorBy==='cat'?D.categories:D.people).map(x=>`<small class="chip"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(colorBy==='cat'?cat(x.navn):x.navn)}</small>`).join('');
   $('#fresp').innerHTML=D.people.map(x=>chip(x,F.resp.has(x.navn),'data-fr')).join('');
   $('#fcat').innerHTML=D.categories.map(x=>chip(x,F.cat.has(x.navn),'data-fc')).join('');
   const ev=filtered();
@@ -160,7 +162,7 @@ function render(){
   const n=F.resp.size+F.cat.size+['#ffrom','#fto','#fmin','#fmax'].filter(s=>$(s).value!=='').length;
   $('#ftoggle').textContent=n?`Filter (${n})`:'Filter';
   $('#count').textContent=`Viser ${ev.length} av ${D.events.length} hendelser`;
-  $('#list').innerHTML=ev.map(e=>`<button class="item" data-id="${esc(e.id)}"><span class="pinicon">${pinSvg(colors(e))}</span><span class="mid"><b>${esc(e.kategori)}</b> ${e.locked?'🔒':''}<br><small>${nice(e.dato)} · ${esc(e.ansvarlige.join(', '))} · ${esc(placeName(e))}</small><div class="desc muted">${esc(e.beskrivelse)}</div></span><b>${kr(e.sum)}</b></button>`).join('');
+  $('#list').innerHTML=ev.map(e=>`<button class="item" data-id="${esc(e.id)}"><span class="pinicon">${pinSvg(colors(e))}</span><span class="mid"><b>${esc(cat(e.kategori))}</b> ${e.locked?'🔒':''}<br><small>${nice(e.dato)} · ${esc(e.ansvarlige.join(', '))} · ${esc(placeName(e))}</small><div class="desc muted">${esc(e.beskrivelse)}</div></span><b>${kr(e.sum)}</b></button>`).join('');
   const t={};ev.forEach(e=>Object.entries(e.kostnader).forEach(([k,v])=>t[k]=(t[k]||0)+v));
   $('#totals').innerHTML=ev.length?'<h3>Sum for viste hendelser</h3>'+Object.entries(t).map(([k,v])=>`<div class="row"><span class="grow">${esc(k)}</span><b>${kr(v)}</b></div>`).join(''):'';
 }
@@ -173,7 +175,7 @@ function detail(id){
   const e=D.events.find(x=>x.id===id);if(!e)return;
   const files=Object.entries(titles).map(([t,h])=>{const l=e.filer.filter(f=>f.type===t);return l.length?`<h3>${h}</h3><div class="thumbs">${l.map(f=>`<div class="thumb" data-file="${esc(f.id)}"><span class="muted">Laster …</span></div>`).join('')}</div>`:''}).join('');
   const left=Math.max(0,Math.ceil((Date.parse(e.opprettet)+10*864e5-Date.now())/864e5));
-  const d=openDlg(`<h2><span class="title" style="background:${esc(color(D.categories,e.kategori))};color:${textOn(color(D.categories,e.kategori))}">${esc(e.kategori)}</span></h2>
+  const d=openDlg(`<h2><span class="title" style="background:${esc(color(D.categories,e.kategori))};color:${textOn(color(D.categories,e.kategori))}">${esc(cat(e.kategori))}</span></h2>
    <div>${nice(e.dato)} · ${esc(placeName(e))}</div><div class="muted">Opprettet ${stamp(e.opprettet)} av ${esc(e.opprettetAv)}</div>
    <h3>Ansvarlig og kostnad</h3>${e.ansvarlige.map(n=>`<div class="row"><span class="dot" style="background:${esc(color(D.people,n))}"></span><span class="grow">${esc(n)}</span>${kr(e.kostnader[n]||0)}</div>`).join('')}<div class="row"><b class="grow">Totalt</b><b>${kr(e.sum)}</b></div>
    <h3>Beskrivelse</h3><div class="pre">${esc(e.beskrivelse)||'<span class="muted">Ingen</span>'}</div>${files}
@@ -227,7 +229,7 @@ function form(e){
   ${Object.entries(titles).map(([t,h])=>`<label>${h}${t==='kvittering'?' (valgfritt, bilde eller PDF)':''}</label>${e?`<div class="thumbs">${e.filer.filter(f=>f.type===t).map(f=>`<div class="thumb" data-file="${esc(f.id)}"></div>`).join('')}</div>`:''}<input type="file" multiple data-type="${t}" accept="image/*${t==='kvittering'?',application/pdf':''}">`).join('')}
   <p><button class="primary" id="save">Lagre</button> <span class="muted" id="status"></span></p></form>`);
   const q=s=>d.querySelector(s);
-  function cats(){q('#cat').innerHTML='<option value="">Velg …</option>'+D.categories.map(c=>`<option>${esc(c.navn)}</option>`).join('')+'<option value="__new">＋ Ny kategori …</option>';q('#cat').value=v.kategori}
+  function cats(){q('#cat').innerHTML='<option value="">Velg …</option>'+D.categories.map(c=>`<option value="${esc(c.navn)}">${esc(cat(c.navn))}</option>`).join('')+'<option value="__new">＋ Ny kategori …</option>';q('#cat').value=v.kategori}
   function resp(){q('#resp').innerHTML=D.people.map(x=>chip(x,v.ansvarlige.includes(x.navn),'data-r')).join('')+'<button type="button" class="chip" id="addp">＋ Ny person</button>';
     q('#addp').onclick=()=>adder('addPerson','Ny person',n=>{v.ansvarlige.push(n);resp();split()});
     d.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const n=b.dataset.r,i=v.ansvarlige.indexOf(n);i<0?v.ansvarlige.push(n):v.ansvarlige.splice(i,1);resp();split()})}
