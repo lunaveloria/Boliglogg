@@ -46,6 +46,12 @@ dialog::backdrop{background:#0008}
 .log{font-size:13px;border-left:3px solid var(--line);padding-left:8px;margin:8px 0;overflow-wrap:anywhere}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .title{display:inline-block;padding:4px 14px;border-radius:99px}
+#loading,.planload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+#loading{margin:70px 16px}.planload{min-height:280px;color:#555}
+.spin{width:42px;height:42px;border-radius:50%;border:4px solid #8884;border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.plan:has(#planload:not([hidden])) .pin{display:none}
+.planload.failed .spin{display:none}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;max-width:90%;z-index:9}
 #big{border:0;padding:4px;width:auto}#big img{max-width:90vw;max-height:84dvh;display:block}
 #login{text-align:center;margin:60px 16px}#gbtn{display:flex;justify-content:center;margin-top:20px}
@@ -54,11 +60,12 @@ dialog::backdrop{background:#0008}
 <body>
 <header><h1>🏠 Boliglogg</h1><div class="row" id="top" hidden><button id="reload" aria-label="Oppdater">↻</button><button id="menu">Meny</button></div></header>
 <div id="login" hidden><p>Logg inn med Google-kontoen som har tilgang.</p><div id="gbtn"></div></div>
+<div id="loading" role="status" hidden><div class="spin"></div><div id="loadtext"></div></div>
 <main id="app" hidden>
   <section class="card">
     <div class="row"><span class="muted">Pinfarge:</span><button class="chip on" data-color="resp">Ansvarlig</button><button class="chip" data-color="cat">Kategori</button></div>
     <div class="chips" id="legend" style="margin-top:8px"></div>
-    <div class="plan" id="plan"><img id="planimg" alt="Plantegning"></div>
+    <div class="plan" id="plan"><div class="planload" id="planload" role="status"><div class="spin"></div><div>Henter plantegningen …</div></div><img id="planimg" alt="Plantegning" hidden></div>
   </section>
   <section class="card">
     <div class="row"><select id="sort" class="grow" aria-label="Sortering">
@@ -93,6 +100,7 @@ const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4)
 const nice=d=>d.split('-').reverse().join('.');
 const stamp=t=>new Date(t).toLocaleString('nb-NO',{dateStyle:'short',timeStyle:'short'});
 let token=store.get('token'), D=null, colorBy=store.get('colorBy')||'resp';
+$('#planimg').addEventListener('load',()=>planReady(true));
 const F={resp:new Set(),cat:new Set()}, fileCache={};
 let planFetched=false;
 
@@ -104,13 +112,17 @@ async function api(action,body={}){
   if(!r.ok){if(r.code==='AUTH'&&action!=='login')logout();throw new Error(r.error)}
   return r.data;
 }
-function logout(){token=null;store.set('token',null);store.set('plan',null);planFetched=false;$('#planimg').removeAttribute('src');D=null;$('#dlg').close();showLogin()}
+function busy(text){$('#loading').hidden=!text;$('#loadtext').textContent=text||''}
+function planReady(ok){$('#planload').hidden=ok;$('#planimg').hidden=!ok}
+function logout(){token=null;store.set('token',null);store.set('plan',null);planFetched=false;$('#planimg').removeAttribute('src');planReady(false);D=null;$('#dlg').close();showLogin()}
 function showLogin(){
+  busy();
   $('#app').hidden=$('#new').hidden=$('#top').hidden=true;$('#login').hidden=false;
   const go=()=>{
     if(!window.google?.accounts)return setTimeout(go,200);
     google.accounts.id.initialize({client_id:CONFIG.CLIENT_ID,callback:async r=>{
-      try{token=(await api('login',{idToken:r.credential})).token;store.set('token',token);await load()}catch(e){toast(e.message)}}});
+      $('#login').hidden=true;busy('Logger inn … dette kan ta noen sekunder');
+      try{token=(await api('login',{idToken:r.credential})).token;store.set('token',token);await load()}catch(e){busy();$('#login').hidden=false;toast(e.message)}}});
     google.accounts.id.renderButton($('#gbtn'),{theme:'outline',size:'large',text:'signin_with'});
   };
   if(!$('#gsi')){const s=document.createElement('script');s.id='gsi';s.src='https://accounts.google.com/gsi/client';document.head.append(s)}
@@ -119,8 +131,10 @@ function showLogin(){
 async function load(){
   // Vis lagret plantegning med en gang, og hent samtidig en fersk i bakgrunnen.
   const saved=store.get('plan');if(saved&&!$('#planimg').getAttribute('src'))$('#planimg').src=saved;
-  if(!planFetched){planFetched=true;api('plan').then(p=>{const url=`data:${p.mime};base64,${p.data}`;if(!token)return;$('#planimg').src=url;store.set('plan',url)}).catch(e=>{planFetched=false;toast(e.message)})}
+  if(!planFetched){planFetched=true;$('#planload').classList.remove('failed');$('#planload').lastElementChild.textContent='Henter plantegningen …';api('plan').then(p=>{const url=`data:${p.mime};base64,${p.data}`;if(!token)return;$('#planimg').src=url;store.set('plan',url)}).catch(e=>{planFetched=false;$('#planload').classList.add('failed');$('#planload').lastElementChild.textContent='Klarte ikke hente plantegningen. Trykk ↻ for å prøve igjen.';toast(e.message)})}
+  if(!D){$('#login').hidden=true;busy('Henter hendelser …')}
   D=await api('init');
+  busy();
   $('#login').hidden=true;$('#app').hidden=$('#new').hidden=$('#top').hidden=false;
   D.events.forEach(e=>{e.sum=Object.values(e.kostnader).reduce((a,b)=>a+b,0);
     e.endret=e.logg.reduce((a,l)=>l.tid>a?l.tid:a,e.opprettet)});
