@@ -193,10 +193,10 @@ function filtered(){
     (!from||e.dato>=from)&&(!to||e.dato<=to)&&(min===''||e.sum>=+min)&&(max===''||e.sum<=+max))
     .sort((a,b)=>dir*(typeof val(a)==='number'?val(a)-val(b):val(a).localeCompare(val(b),'nb'))||b.opprettet.localeCompare(a.opprettet));
 }
-const chip=(x,on,attr)=>`<button type="button" class="chip${on?' on':''}" ${attr}="${esc(x.navn)}"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(attr==='data-fc'?cat(x.navn):x.navn)}</button>`;
+const chip=(x,on,attr)=>`<button type="button" class="chip${on?' on':''}" ${attr}="${esc(x.navn)}"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(x.navn)}</button>`;
 function render(){
   $$('[data-color]').forEach(b=>b.classList.toggle('on',b.dataset.color===colorBy));
-  $('#legend').innerHTML=(colorBy==='cat'?D.categories:D.people).map(x=>`<small class="chip"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(colorBy==='cat'?cat(x.navn):x.navn)}</small>`).join('');
+  $('#legend').innerHTML=(colorBy==='cat'?D.categories:D.people).map(x=>`<small class="chip"><span class="dot" style="background:${esc(x.farge)}"></span>${esc(x.navn)}</small>`).join('');
   $('#fresp').innerHTML=D.people.map(x=>chip(x,F.resp.has(x.navn),'data-fr')).join('');
   $('#fcat').innerHTML=D.categories.map(x=>chip(x,F.cat.has(x.navn),'data-fc')).join('');
   const ev=filtered();
