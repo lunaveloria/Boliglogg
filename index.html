@@ -96,7 +96,8 @@ dialog[open]::backdrop{animation:fade .3s}
 .bar i{display:block;height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,var(--accent),#ff5fa2,var(--accent));background-size:200% 100%;transition:width .6s;animation:flow 1.2s linear infinite}
 .stage:has(.s-svg){height:auto}
 .galbtn{background:none;border:0;box-shadow:none;opacity:.35;font-size:18px;padding:2px 8px;min-height:0;width:auto}.galbtn:hover,.galbtn:focus-visible{opacity:1}
-#galist .stage{height:auto;aspect-ratio:240/150;border-radius:18px;overflow:hidden}.gcard{margin:14px 0 18px}.gh{display:flex;align-items:center;gap:10px;margin-bottom:6px}.gh .galbtn{margin-left:auto;opacity:.7}.gmsg{margin:6px 0 0;font-weight:600;font-size:.95em}.stage .s-svg{width:100%;height:auto;aspect-ratio:240/150;border-radius:18px;background:linear-gradient(#cfeaff 72%,#e9c89a 72%)}
+.gview{position:sticky;top:0;z-index:2;background:var(--card);padding:6px 0 8px}.gview .stage{height:auto;aspect-ratio:240/150;border-radius:18px;overflow:hidden}.gh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.gh .galbtn:first-of-type{margin-left:auto}.gh .galbtn{opacity:.8}.gmsg{margin:6px 0 0;font-weight:600;font-size:.95em;min-height:2.6em}
+#galist{display:flex;flex-direction:column;gap:4px}.gitem{display:flex;gap:10px;align-items:baseline;text-align:left;width:100%;padding:8px 10px;border-radius:10px;font-weight:400}.gitem b{min-width:2ch;text-align:right}.gitem.on{outline:2px solid var(--accent,#8e44ad)}
 .cat *{transform-box:view-box}
 .cat .tail{transform-origin:196px 118px;animation:wag 1.1s ease-in-out infinite alternate}
 .cat .head{transform-origin:128px 88px;animation:munch .225s ease-in-out 15 alternate}
@@ -1022,11 +1023,18 @@ function menu(){
 }
 function gallery(){
   const html=sc=>{let b=sc[2];if(typeof b==='function')b=b();return b.startsWith('<svg')?b:`<span class="b">${b}</span><span class="a">${sc[1]}</span>`};
-  const d=openDlg(`<h2>Animasjoner</h2><p class="muted">${SCENES.length} stykker. Slik vises de mens vi lagrer. Trykk ↻ for å se en på nytt.</p><div id="galist">${SCENES.map((sc,i)=>`<div class="gcard"><div class="gh"><b>Nr ${i+1}</b><span class="muted">${(sc[4]||7000)/1000} s</span><button type="button" class="galbtn" data-re="${i}" aria-label="Spill på nytt">↻</button></div><div class="stage ${esc(sc[0])}" data-i="${i}"></div><p class="gmsg">${esc(sc[3])}</p></div>`).join('')}</div><p><button data-close>Lukk</button></p>`);
-  const io=new IntersectionObserver(es=>es.forEach(e=>{const el=e.target;el.innerHTML=e.isIntersecting?html(SCENES[el.dataset.i]):''}),{root:d,rootMargin:'250px'});
-  d.querySelectorAll('.stage').forEach(el=>io.observe(el));
-  d.addEventListener('close',()=>io.disconnect(),{once:true});
-  d.addEventListener('click',ev=>{const r=ev.target.closest('[data-re]');if(r){const el=d.querySelector(`.stage[data-i="${r.dataset.re}"]`);el.innerHTML='';requestAnimationFrame(()=>el.innerHTML=html(SCENES[r.dataset.re]))}});
+  let cur=0;
+  const d=openDlg(`<h2>Animasjoner</h2><div class="gview"><div class="gh"><b id="gnr"></b><span class="muted" id="gsec"></span><button type="button" class="galbtn" data-go="-1" aria-label="Forrige">◀</button><button type="button" class="galbtn" data-go="1" aria-label="Neste">▶</button><button type="button" class="galbtn" data-re aria-label="Spill på nytt">↻</button></div><div class="stage" id="gstage"></div><p class="gmsg" id="gmsg"></p></div><p class="muted">Velg en animasjon (${SCENES.length} stykker):</p><div id="galist">${SCENES.map((sc,i)=>`<button type="button" class="gitem" data-n="${i}"><b>${i+1}</b><span>${esc(sc[3])}</span></button>`).join('')}</div><p><button data-close>Lukk</button></p>`);
+  const show=n=>{cur=(n+SCENES.length)%SCENES.length;const sc=SCENES[cur],st=d.querySelector('#gstage');
+    st.className='stage '+sc[0];st.innerHTML='';requestAnimationFrame(()=>st.innerHTML=html(sc));
+    d.querySelector('#gnr').textContent='Nr '+(cur+1)+' av '+SCENES.length;d.querySelector('#gsec').textContent=(sc[4]||7000)/1000+' s';d.querySelector('#gmsg').textContent=sc[3];
+    d.querySelectorAll('.gitem').forEach((b,k)=>b.classList.toggle('on',k===cur));
+    d.querySelector('.gitem.on').scrollIntoView({block:'nearest'})};
+  d.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+    if(b.dataset.n!==undefined){show(+b.dataset.n);d.scrollTo({top:0,behavior:'smooth'})}
+    else if(b.dataset.go)show(cur+ +b.dataset.go);
+    else if(b.hasAttribute('data-re'))show(cur)});
+  show(0);
 }
 document.addEventListener('click',ev=>{
   const t=ev.target.closest('button');
