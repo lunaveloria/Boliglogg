@@ -94,7 +94,9 @@ dialog[open]::backdrop{animation:fade .3s}
 #savemsg{font-weight:600;min-height:46px;margin:8px 0}
 .bar{height:12px;border-radius:99px;background:#8883;overflow:hidden;margin:10px 0}
 .bar i{display:block;height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,var(--accent),#ff5fa2,var(--accent));background-size:200% 100%;transition:width .6s;animation:flow 1.2s linear infinite}
-.stage:has(.s-svg){height:auto}.stage .s-svg{width:100%;height:auto;aspect-ratio:240/150;border-radius:18px;background:linear-gradient(#cfeaff 72%,#e9c89a 72%)}
+.stage:has(.s-svg){height:auto}
+.galbtn{background:none;border:0;box-shadow:none;opacity:.35;font-size:18px;padding:2px 8px;min-height:0;width:auto}.galbtn:hover,.galbtn:focus-visible{opacity:1}
+#galist .stage{height:auto;aspect-ratio:240/150;border-radius:18px;overflow:hidden}.gcard{margin:14px 0 18px}.gh{display:flex;align-items:center;gap:10px;margin-bottom:6px}.gh .galbtn{margin-left:auto;opacity:.7}.gmsg{margin:6px 0 0;font-weight:600;font-size:.95em}.stage .s-svg{width:100%;height:auto;aspect-ratio:240/150;border-radius:18px;background:linear-gradient(#cfeaff 72%,#e9c89a 72%)}
 .cat *{transform-box:view-box}
 .cat .tail{transform-origin:196px 118px;animation:wag 1.1s ease-in-out infinite alternate}
 .cat .head{transform-origin:128px 88px;animation:munch .225s ease-in-out 15 alternate}
@@ -677,6 +679,7 @@ async function load(){
   if(!planFetched){planFetched=true;$('#planload').classList.remove('failed');$('#planload').lastElementChild.textContent='Henter plantegningen …';api('plan').then(p=>{const url=`data:${p.mime};base64,${p.data}`;if(!token)return;$('#planimg').src=url;store.set('plan',url)}).catch(e=>{planFetched=false;$('#planload').classList.add('failed');$('#planload').lastElementChild.textContent='Klarte ikke hente plantegningen. Trykk ↻ for å prøve igjen.';toast(e.message)})}
   if(!D){$('#login').hidden=true;busy('Henter hendelser …')}
   D=await api('init');
+  D.people.forEach(p=>{if(p.navn==='Naysha')p.farge='#5b2a9e'}); // dyp lilla
   busy();
   $('#login').hidden=true;$('#app').hidden=$('#new').hidden=$('#top').hidden=false;
   D.events.forEach(e=>{e.sum=Object.values(e.kostnader).reduce((a,b)=>a+b,0);
@@ -1010,9 +1013,18 @@ function form(e){
 function menu(){
   const d=openDlg(`<h2>Meny</h2><p>Innlogget som <b>${esc(D.me)}</b></p>
   <p><a href="${esc(D.moveInUrl)}" target="_blank" rel="noopener">📁 Innflyttingsbilder i Google Drive</a></p>
-  <p><button id="out">Logg ut</button></p>
+  <p><button id="out">Logg ut</button> <button id="gal" class="galbtn" aria-label="Animasjoner" title="Animasjoner">🎞️</button></p>
   <h3>Logg for slettede hendelser og nye valg</h3>${D.deleted.map(logHtml).join('')||'<p class="muted">Ingen</p>'}`);
   d.querySelector('#out').onclick=logout;
+  d.querySelector('#gal').onclick=gallery;
+}
+function gallery(){
+  const html=sc=>{let b=sc[2];if(typeof b==='function')b=b();return b.startsWith('<svg')?b:`<span class="b">${b}</span><span class="a">${sc[1]}</span>`};
+  const d=openDlg(`<h2>Animasjoner</h2><p class="muted">${SCENES.length} stykker. Slik vises de mens vi lagrer. Trykk ↻ for å se en på nytt.</p><div id="galist">${SCENES.map((sc,i)=>`<div class="gcard"><div class="gh"><b>Nr ${i+1}</b><span class="muted">${(sc[4]||7000)/1000} s</span><button type="button" class="galbtn" data-re="${i}" aria-label="Spill på nytt">↻</button></div><div class="stage ${esc(sc[0])}" data-i="${i}"></div><p class="gmsg">${esc(sc[3])}</p></div>`).join('')}</div><p><button data-close>Lukk</button></p>`);
+  const io=new IntersectionObserver(es=>es.forEach(e=>{const el=e.target;el.innerHTML=e.isIntersecting?html(SCENES[el.dataset.i]):''}),{root:d,rootMargin:'250px'});
+  d.querySelectorAll('.stage').forEach(el=>io.observe(el));
+  d.addEventListener('close',()=>io.disconnect(),{once:true});
+  d.addEventListener('click',ev=>{const r=ev.target.closest('[data-re]');if(r){const el=d.querySelector(`.stage[data-i="${r.dataset.re}"]`);el.innerHTML='';requestAnimationFrame(()=>el.innerHTML=html(SCENES[r.dataset.re]))}});
 }
 document.addEventListener('click',ev=>{
   const t=ev.target.closest('button');
