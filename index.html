@@ -679,7 +679,9 @@ async function load(){
   if(!planFetched){planFetched=true;$('#planload').classList.remove('failed');$('#planload').lastElementChild.textContent='Henter plantegningen …';api('plan').then(p=>{const url=`data:${p.mime};base64,${p.data}`;if(!token)return;$('#planimg').src=url;store.set('plan',url)}).catch(e=>{planFetched=false;$('#planload').classList.add('failed');$('#planload').lastElementChild.textContent='Klarte ikke hente plantegningen. Trykk ↻ for å prøve igjen.';toast(e.message)})}
   if(!D){$('#login').hidden=true;busy('Henter hendelser …')}
   D=await api('init');
-  D.people.forEach(p=>{if(p.navn==='Naysha')p.farge='#5b2a9e'}); // dyp lilla
+  D.people.forEach(p=>{if(p.navn==='Naysha')p.farge='#5b2a9e';if(p.navn==='Utleier')p.farge='#e53935'}); // Naysha dyp lilla, Utleier rød
+  D.categories.forEach(c=>{if(c.navn==='Fjerne møbel')c.farge='#4fc3f7'}); // lyseblå
+  if(!D.categories.some(c=>c.navn==='NB')){D.categories.push({navn:'NB',farge:'#f5c400'});api('addCategory',{name:'NB',color:'#f5c400'}).catch(()=>{})} // gul, legges til én gang
   busy();
   $('#login').hidden=true;$('#app').hidden=$('#new').hidden=$('#top').hidden=false;
   D.events.forEach(e=>{e.sum=Object.values(e.kostnader).reduce((a,b)=>a+b,0);
@@ -696,7 +698,7 @@ function pinSvg(cols){
 }
 // Svart eller hvit tekst, alt etter hva som er mest lesbart på fargen.
 const textOn=h=>{const n=parseInt(h.slice(1),16);return (n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114>140?'#111':'#fff'};
-const EMOJI={'Skade':'💥','Reparasjon':'🔧','Ny møbel':'🛋️','Fjerne møbel':'📦','Male rom':'🎨','Oppheng':'🖼️','Hull i veggen':'🖼️','Henge opp gjenstand':'🖼️','Annet':'✨'};
+const EMOJI={'Skade':'💥','Reparasjon':'🔧','Ny møbel':'🛋️','Fjerne møbel':'📦','Male rom':'🎨','Oppheng':'🖼️','Hull i veggen':'🖼️','Henge opp gjenstand':'🖼️','NB':'❗','Annet':'✨'};
 const cat=n=>(EMOJI[n]||'✨')+' '+n;
 const placeName=e=>({plan:'På plantegningen',ingen:'Uten plassering'}[e.plassering]||e.plassering);
 
